@@ -1,0 +1,216 @@
+
+{% extends 'base.html' %}
+{% block title %}Rent — PropManager{% endblock %}
+{% block page_title %}Rent Transactions{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div class="page-header-left">
+    <h2>Rent Transactions</h2>
+    <p>Record and track rent payments</p>
+  </div>
+  {% if can_write %}
+  <button class="btn btn-primary" onclick="openModal('rentModal')">+ Record Payment</button>
+  {% endif %}
+</div>
+
+<!-- Filter Bar -->
+<div class="filter-bar">
+  <form method="GET" action="{{ url_for('rent') }}" style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;width:100%">
+    <div>
+      <label class="form-label">Building</label>
+      <select name="building_id" class="form-control" style="min-width:160px">
+        <option value="">All Buildings</option>
+        {% for b in buildings %}
+        <option value="{{ b.Id }}" {% if building_filter == b.Id|string %}selected{% endif %}>{{ b.Name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="form-label">Month</label>
+      <select name="month" class="form-control">
+        {% for m in months %}
+        <option value="{{ m }}" {% if month_filter == m|string %}selected{% endif %}>{{ month_name(m) }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="form-label">Year</label>
+      <select name="year" class="form-control">
+        {% for y in years %}
+        <option value="{{ y }}" {% if year_filter == y|string %}selected{% endif %}>{{ y }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="form-label">Status</label>
+      <select name="status" class="form-control">
+        <option value="">All</option>
+        {% for s in statuses %}
+        {% if s %}
+        <option value="{{ s }}" {% if status_filter == s %}selected{% endif %}>{{ s }}</option>
+        {% endif %}
+        {% endfor %}
+      </select>
+    </div>
+    <button type="submit" class="btn btn-primary btn-sm" style="margin-bottom:2px">Filter</button>
+    <a href="{{ url_for('rent') }}" class="btn btn-secondary btn-sm" style="margin-bottom:2px">Clear</a>
+  </form>
+</div>
+
+<!-- Summary row -->
+{% if transactions %}
+{% set total_due = transactions | sum(attribute='AmountDue') %}
+{% set total_paid = transactions | sum(attribute='AmountPaid') %}
+<div class="grid-4 mb-4">
+  <div class="kpi-card">
+    <div class="kpi-label">Total Records</div>
+    <div class="kpi-value" style="font-size:22px">{{ transactions|length }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Total Due</div>
+    <div class="kpi-value" style="font-size:18px">PKR {{ "{:,.0f}".format(total_due) }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Collected</div>
+    <div class="kpi-value text-green" style="font-size:18px">PKR {{ "{:,.0f}".format(total_paid) }}</div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-label">Pending</div>
+    <div class="kpi-value text-red" style="font-size:18px">PKR {{ "{:,.0f}".format(total_due - total_paid) }}</div>
+  </div>
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Tenant</th>
+          <th>Shop</th>
+          <th>Building</th>
+          <th>Month/Year</th>
+          <th>Amount Due</th>
+          <th>Amount Paid</th>
+          <th>Remaining</th>
+          <th>Status</th>
+          <th>Paid Date</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in transactions %}
+        {% set remaining = t.AmountDue - t.AmountPaid %}
+        <tr>
+          <td class="fw-600">{{ t.tenant_name }}</td>
+          <td class="font-mono" style="font-size:12px">{{ t.ShopNumber }}</td>
+          <td class="text-muted">{{ t.building_name }}</td>
+          <td>{{ month_name(t.Month) }} {{ t.Year }}</td>
+          <td>PKR {{ "{:,.0f}".format(t.AmountDue) }}</td>
+          <td class="fw-600 text-green">PKR {{ "{:,.0f}".format(t.AmountPaid) }}</td>
+          <td class="{% if remaining > 0 %}text-red fw-600{% else %}text-muted{% endif %}">PKR {{ "{:,.0f}".format(remaining) }}</td>
+          <td>
+            {% if t.Status == 'Paid' %}
+            <span class="badge badge-green">Paid</span>
+            {% elif t.Status == 'Partial' %}
+            <span class="badge badge-amber">Partial</span>
+            {% else %}
+            <span class="badge badge-red">Unpaid</span>
+            {% endif %}
+          </td>
+          <td class="text-muted" style="font-size:12px">{{ t.PaidDate or '—' }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="9" style="text-align:center;color:var(--text-secondary);padding:32px">No transactions found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Record Payment Modal -->
+<div class="modal-overlay" id="rentModal">
+  <div class="modal" style="width:500px;max-width:95vw">
+    <div class="modal-header">
+      <span class="modal-title">Record Rent Payment</span>
+      <button class="modal-close" onclick="closeModal('rentModal')">✕</button>
+    </div>
+    <form method="POST" action="{{ url_for('rent_save') }}">
+      <input type="hidden" name="tenant_id" id="rt_tenant_id"/>
+      <div class="form-group">
+        <label class="form-label">Shop *</label>
+        <select name="shop_id" id="rt_shop_id" class="form-control" required onchange="loadShopTenant(this.value)">
+          <option value="">— Select Shop —</option>
+          {% for s in occupied_shops %}
+          <option value="{{ s.Id }}">{{ s.building_name }} · Shop {{ s.ShopNumber }} (PKR {{ "{:,.0f}".format(s.MonthlyRent) }})</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div id="rt_tenant_info" style="display:none;background:var(--bg);border-radius:8px;padding:10px 14px;margin-bottom:14px;font-size:13px">
+        Tenant: <strong id="rt_tenant_name_display"></strong>
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label">Month *</label>
+          <select name="month" class="form-control" required>
+            {% for m in months %}
+            <option value="{{ m }}" {% if month_filter == m|string %}selected{% endif %}>{{ month_name(m) }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Year *</label>
+          <select name="year" class="form-control" required>
+            {% for y in years %}
+            <option value="{{ y }}" {% if year_filter == y|string %}selected{% endif %}>{{ y }}</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label">Amount Due (PKR) *</label>
+          <input type="number" name="amount_due" id="rt_amount_due" class="form-control" required min="0" step="100" placeholder="0"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Amount Paid (PKR) *</label>
+          <input type="number" name="amount_paid" class="form-control" required min="0" step="100" placeholder="0"/>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Notes</label>
+        <input type="text" name="notes" class="form-control" placeholder="Optional notes…"/>
+      </div>
+      <div class="flex gap-2 mt-4" style="justify-content:flex-end">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('rentModal')">Cancel</button>
+        <button type="submit" class="btn btn-green">Record Payment</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+function loadShopTenant(shopId) {
+  if (!shopId) return;
+  fetch('/rent/get_shop_tenant/' + shopId)
+    .then(r => r.json())
+    .then(data => {
+      document.getElementById('rt_tenant_id').value = data.tenant_id || '';
+      document.getElementById('rt_amount_due').value = data.monthly_rent || 0;
+      if (data.tenant_name) {
+        document.getElementById('rt_tenant_name_display').textContent = data.tenant_name;
+        document.getElementById('rt_tenant_info').style.display = 'block';
+      } else {
+        document.getElementById('rt_tenant_info').style.display = 'none';
+      }
+    });
+}
+
+document.getElementById('rentModal').addEventListener('click', function(e) {
+  if (e.target === this) closeModal('rentModal');
+});
+</script>
+{% endblock %}

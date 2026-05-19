@@ -1,0 +1,185 @@
+{% extends 'base.html' %}
+{% block title %}Reports — PropManager{% endblock %}
+{% block page_title %}Reports{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div class="page-header-left">
+    <h2>Reports</h2>
+    <p>Generate and export reports for your properties</p>
+  </div>
+</div>
+
+<!-- Month / Year selector (shared across report cards) -->
+<div class="filter-bar" style="margin-bottom:24px">
+  <form method="GET" action="{{ url_for('reports') }}" style="display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;width:100%">
+    <div>
+      <label class="form-label">Month</label>
+      <select name="month" id="global_month" class="form-control">
+        {% for m in months %}
+        <option value="{{ m }}" {% if request.args.get('month', '')|string == m|string %}selected{% endif %}>{{ month_name(m) }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="form-label">Year</label>
+      <select name="year" id="global_year" class="form-control">
+        {% for y in years %}
+        <option value="{{ y }}" {% if request.args.get('year', '')|string == y|string %}selected{% endif %}>{{ y }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div>
+      <label class="form-label">Date (Daily Report)</label>
+      <input type="date" name="date" id="global_date" class="form-control" value="{{ today }}"/>
+    </div>
+  </form>
+</div>
+
+<div class="grid-3" style="gap:20px">
+
+  <!-- Monthly Rent Collection -->
+  <div class="card" style="display:flex;flex-direction:column;gap:12px">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:4px">
+      <div class="kpi-icon" style="background:#EEF2FF;font-size:22px">📅</div>
+      <div>
+        <div style="font-size:15px;font-weight:700">Monthly Rent Collection</div>
+        <div style="font-size:12px;color:var(--text-secondary)">All transactions for a selected month</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button onclick="exportReport('monthly_csv')" class="btn btn-secondary btn-sm" style="flex:1">
+        ⬇ CSV
+      </button>
+      <button onclick="exportReport('monthly_pdf')" class="btn btn-primary btn-sm" style="flex:1">
+        ⬇ PDF
+      </button>
+    </div>
+  </div>
+
+  <!-- Building-wise Summary -->
+  <div class="card" style="display:flex;flex-direction:column;gap:12px">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:4px">
+      <div class="kpi-icon" style="background:#D1FAE5;font-size:22px">🏢</div>
+      <div>
+        <div style="font-size:15px;font-weight:700">Building-wise Summary</div>
+        <div style="font-size:12px;color:var(--text-secondary)">Collection grouped by building</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button onclick="exportReport('building_wise_csv')" class="btn btn-secondary btn-sm" style="flex:1">
+        ⬇ CSV
+      </button>
+      <button onclick="exportReport('building_wise_pdf')" class="btn btn-primary btn-sm" style="flex:1">
+        ⬇ PDF
+      </button>
+    </div>
+  </div>
+
+  <!-- Pending Dues -->
+  <div class="card" style="display:flex;flex-direction:column;gap:12px">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:4px">
+      <div class="kpi-icon" style="background:#FEE2E2;font-size:22px">⚠</div>
+      <div>
+        <div style="font-size:15px;font-weight:700">Pending Dues</div>
+        <div style="font-size:12px;color:var(--text-secondary)">All outstanding balances</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <a href="{{ url_for('report_pending_csv') }}" class="btn btn-secondary btn-sm" style="flex:1;text-align:center">
+        ⬇ CSV
+      </a>
+      <a href="{{ url_for('report_pending_pdf') }}" class="btn btn-primary btn-sm" style="flex:1;text-align:center">
+        ⬇ PDF
+      </a>
+    </div>
+  </div>
+
+  <!-- Vacant Shops -->
+  <div class="card" style="display:flex;flex-direction:column;gap:12px">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:4px">
+      <div class="kpi-icon" style="background:#FEF3C7;font-size:22px">🏪</div>
+      <div>
+        <div style="font-size:15px;font-weight:700">Vacant Shops</div>
+        <div style="font-size:12px;color:var(--text-secondary)">All currently unoccupied shops</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <a href="{{ url_for('report_vacant_csv') }}" class="btn btn-secondary btn-sm" style="flex:1;text-align:center">
+        ⬇ CSV
+      </a>
+      <a href="{{ url_for('report_vacant_pdf') }}" class="btn btn-primary btn-sm" style="flex:1;text-align:center">
+        ⬇ PDF
+      </a>
+    </div>
+  </div>
+
+  <!-- Weekly Collection -->
+  <div class="card" style="display:flex;flex-direction:column;gap:12px">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:4px">
+      <div class="kpi-icon" style="background:#EEF2FF;font-size:22px">📆</div>
+      <div>
+        <div style="font-size:15px;font-weight:700">Weekly Collection</div>
+        <div style="font-size:12px;color:var(--text-secondary)">Payments received in the last 7 days</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <a href="{{ url_for('report_weekly_csv') }}" class="btn btn-secondary btn-sm" style="flex:1;text-align:center">
+        ⬇ CSV
+      </a>
+    </div>
+  </div>
+
+  <!-- Daily Collection -->
+  <div class="card" style="display:flex;flex-direction:column;gap:12px">
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:4px">
+      <div class="kpi-icon" style="background:#D1FAE5;font-size:22px">🗓</div>
+      <div>
+        <div style="font-size:15px;font-weight:700">Daily Collection</div>
+        <div style="font-size:12px;color:var(--text-secondary)">Payments received on a selected date</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button onclick="exportDailyCSV()" class="btn btn-secondary btn-sm" style="flex:1">
+        ⬇ CSV
+      </button>
+    </div>
+  </div>
+
+</div>
+
+<!-- Quick Preview: recent transactions table -->
+<div class="card" style="margin-top:24px">
+  <div style="font-size:13px;font-weight:700;color:var(--text-secondary);margin-bottom:14px">QUICK ACTIONS</div>
+  <div style="display:flex;flex-wrap:wrap;gap:10px">
+    <a href="{{ url_for('pending') }}" class="btn btn-secondary">⚠ View Pending Dues</a>
+    <a href="{{ url_for('rent') }}" class="btn btn-secondary">💰 View Rent Transactions</a>
+    <a href="{{ url_for('shops') }}" class="btn btn-secondary">🏪 View All Shops</a>
+    <a href="{{ url_for('tenants') }}" class="btn btn-secondary">👤 View Tenants</a>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function getMonthYear() {
+  const m = document.getElementById('global_month').value;
+  const y = document.getElementById('global_year').value;
+  return { m, y };
+}
+
+function exportReport(type) {
+  const { m, y } = getMonthYear();
+  const urls = {
+    'monthly_csv':       `{{ url_for('report_monthly_csv') }}?month=${m}&year=${y}`,
+    'monthly_pdf':       `{{ url_for('report_monthly_pdf') }}?month=${m}&year=${y}`,
+    'building_wise_csv': `{{ url_for('report_building_wise_csv') }}?month=${m}&year=${y}`,
+    'building_wise_pdf': `{{ url_for('report_building_wise_pdf') }}?month=${m}&year=${y}`,
+  };
+  window.location.href = urls[type];
+}
+
+function exportDailyCSV() {
+  const d = document.getElementById('global_date').value;
+  window.location.href = `{{ url_for('report_daily_csv') }}?date=${d}`;
+}
+</script>
+{% endblock %}

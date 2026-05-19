@@ -1,0 +1,89 @@
+
+{% extends 'base.html' %}
+{% block title %}Pending Dues — PropManager{% endblock %}
+{% block page_title %}Pending Dues{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div class="page-header-left">
+    <h2>Pending Dues</h2>
+    <p>Outstanding balances across all tenants</p>
+  </div>
+  <div class="flex gap-2">
+    <a href="{{ url_for('report_pending_csv') }}{% if building_filter %}?building_id={{ building_filter }}{% endif %}" class="btn btn-secondary">⬇ Export CSV</a>
+    <a href="{{ url_for('report_pending_pdf') }}{% if building_filter %}?building_id={{ building_filter }}{% endif %}" class="btn btn-secondary">⬇ PDF</a>
+  </div>
+</div>
+
+<!-- Filter -->
+<div class="filter-bar">
+  <form method="GET" action="{{ url_for('pending') }}" style="display:flex;gap:12px;align-items:flex-end;width:100%">
+    <div>
+      <label class="form-label">Building</label>
+      <select name="building_id" class="form-control" style="min-width:180px" onchange="this.form.submit()">
+        <option value="">All Buildings</option>
+        {% for b in buildings %}
+        <option value="{{ b.Id }}" {% if building_filter == b.Id|string %}selected{% endif %}>{{ b.Name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <a href="{{ url_for('pending') }}" class="btn btn-secondary btn-sm" style="margin-bottom:2px">Clear</a>
+  </form>
+</div>
+
+<!-- Total summary -->
+<div class="card mb-4" style="background:var(--red-light);border-color:#FECACA">
+  <div class="flex-between">
+    <div>
+      <div style="font-size:13px;font-weight:700;color:#991B1B;margin-bottom:4px">TOTAL OUTSTANDING</div>
+      <div style="font-size:28px;font-weight:800;color:var(--red)">PKR {{ "{:,.0f}".format(total) }}</div>
+    </div>
+    <div style="font-size:13px;color:#991B1B">{{ dues|length }} pending record{% if dues|length != 1 %}s{% endif %}</div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Tenant</th>
+          <th>Shop</th>
+          <th>Building</th>
+          <th>Month/Year</th>
+          <th>Amount Due</th>
+          <th>Amount Paid</th>
+          <th>Remaining</th>
+          <th>Status</th>
+          <th>Due Date</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for d in dues %}
+        <tr>
+          <td class="fw-600">{{ d.tenant_name }}</td>
+          <td class="font-mono" style="font-size:12px">{{ d.ShopNumber }}</td>
+          <td class="text-muted">{{ d.building_name }}</td>
+          <td>{{ month_name(d.Month) }} {{ d.Year }}</td>
+          <td>PKR {{ "{:,.0f}".format(d.AmountDue) }}</td>
+          <td class="text-green">PKR {{ "{:,.0f}".format(d.AmountPaid) }}</td>
+          <td class="fw-600 text-red">PKR {{ "{:,.0f}".format(d.remaining_due) }}</td>
+          <td>
+            {% if d.Status == 'Partial' %}
+            <span class="badge badge-amber">Partial</span>
+            {% else %}
+            <span class="badge badge-red">Unpaid</span>
+            {% endif %}
+          </td>
+          <td class="text-muted" style="font-size:12px">{{ d.DueDate }}</td>
+        </tr>
+        {% else %}
+        <tr><td colspan="9" style="text-align:center;color:var(--text-secondary);padding:48px">
+          <div style="font-size:24px;margin-bottom:8px">✅</div>
+          No pending dues found.
+        </td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

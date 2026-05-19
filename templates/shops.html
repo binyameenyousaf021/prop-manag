@@ -1,0 +1,161 @@
+
+{% extends 'base.html' %}
+{% block title %}Shops — PropManager{% endblock %}
+{% block page_title %}Shops{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div class="page-header-left">
+    <h2>Shops</h2>
+    <p>Manage shop units across all buildings</p>
+  </div>
+  {% if can_write %}
+  <button class="btn btn-primary" onclick="openModal('shopModal')">+ Add Shop</button>
+  {% endif %}
+</div>
+
+<!-- Filter Bar -->
+<div class="filter-bar">
+  <form method="GET" action="{{ url_for('shops') }}" style="display:flex;gap:16px;align-items:flex-end;flex-wrap:wrap;width:100%">
+    <div>
+      <label class="form-label">Building</label>
+      <select name="building_id" class="form-control" style="min-width:180px" onchange="this.form.submit()">
+        <option value="">All Buildings</option>
+        {% for b in buildings %}
+        <option value="{{ b.Id }}" {% if building_filter == b.Id|string %}selected{% endif %}>{{ b.Name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <a href="{{ url_for('shops') }}" class="btn btn-secondary btn-sm" style="margin-bottom:2px">Clear</a>
+  </form>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Shop #</th>
+          <th>Building</th>
+          <th>Floor</th>
+          <th>Area (sqft)</th>
+          <th>Monthly Rent</th>
+          <th>Status</th>
+          <th>Tenant</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for s in shops %}
+        <tr>
+          <td class="fw-600 font-mono">{{ s.ShopNumber }}</td>
+          <td>{{ s.building_name }}</td>
+          <td class="text-muted">{{ s.Floor }}</td>
+          <td class="text-muted">{{ "{:,.0f}".format(s.AreaSqft) }}</td>
+          <td class="fw-600">PKR {{ "{:,.0f}".format(s.MonthlyRent) }}</td>
+          <td>
+            {% if s.Status == 'Occupied' %}
+            <span class="badge badge-green">Occupied</span>
+            {% else %}
+            <span class="badge badge-amber">Vacant</span>
+            {% endif %}
+          </td>
+          <td class="text-muted">{{ s.tenant_name or '—' }}</td>
+          <td>
+            <div class="flex gap-2">
+              {% if can_write %}
+              <button class="btn btn-secondary btn-sm" onclick="editShop({{ s.Id }}, {{ s.BuildingId }}, '{{ s.ShopNumber|e }}', '{{ s.Floor }}', {{ s.AreaSqft }}, {{ s.MonthlyRent }}, '{{ s.Status }}')">Edit</button>
+              {% endif %}
+              {% if can_delete %}
+              <form method="POST" action="{{ url_for('shop_delete', sid=s.Id) }}" onsubmit="return confirm('Delete this shop?')">
+                <button type="submit" class="btn btn-red btn-sm">Delete</button>
+              </form>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" style="text-align:center;color:var(--text-secondary);padding:32px">No shops found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Add/Edit Modal -->
+<div class="modal-overlay" id="shopModal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="shopModalTitle">Add Shop</span>
+      <button class="modal-close" onclick="closeModal('shopModal')">✕</button>
+    </div>
+    <form method="POST" action="{{ url_for('shop_save') }}">
+      <input type="hidden" name="id" id="shop_id" value="0"/>
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label">Building *</label>
+          <select name="building_id" id="shop_building_id" class="form-control" required>
+            {% for b in buildings %}
+            <option value="{{ b.Id }}">{{ b.Name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Shop Number *</label>
+          <input type="text" name="shop_number" id="shop_number" class="form-control" required placeholder="e.g. G-01"/>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label">Floor</label>
+          <select name="floor" id="shop_floor" class="form-control">
+            {% for f in floors %}
+            <option value="{{ f }}">{{ f }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Status</label>
+          <select name="status" id="shop_status" class="form-control">
+            <option value="Vacant">Vacant</option>
+            <option value="Occupied">Occupied</option>
+          </select>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label">Area (sqft)</label>
+          <input type="number" name="area_sqft" id="shop_area" class="form-control" value="0" min="0" step="0.1"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Monthly Rent (PKR)</label>
+          <input type="number" name="monthly_rent" id="shop_rent" class="form-control" value="0" min="0" step="100"/>
+        </div>
+      </div>
+      <div class="flex gap-2 mt-4" style="justify-content:flex-end">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('shopModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Shop</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+function editShop(id, buildingId, shopNumber, floor, area, rent, status) {
+  document.getElementById('shop_id').value = id;
+  document.getElementById('shop_building_id').value = buildingId;
+  document.getElementById('shop_number').value = shopNumber;
+  document.getElementById('shop_floor').value = floor;
+  document.getElementById('shop_area').value = area;
+  document.getElementById('shop_rent').value = rent;
+  document.getElementById('shop_status').value = status;
+  document.getElementById('shopModalTitle').textContent = 'Edit Shop';
+  openModal('shopModal');
+}
+document.getElementById('shopModal').addEventListener('click', function(e) {
+  if (e.target === this) closeModal('shopModal');
+});
+</script>
+{% endblock %}

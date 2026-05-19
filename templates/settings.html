@@ -1,0 +1,137 @@
+{% extends 'base.html' %}
+{% block title %}Settings — PropManager{% endblock %}
+{% block page_title %}Settings{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div class="page-header-left">
+    <h2>Settings</h2>
+    <p>System configuration and database management</p>
+  </div>
+</div>
+
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;align-items:start">
+
+  <!-- Rent Settings -->
+  <div class="card">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:20px">
+      <div class="kpi-icon" style="background:#EEF2FF;font-size:20px">⚙</div>
+      <div>
+        <div style="font-size:15px;font-weight:700">Rent Settings</div>
+        <div style="font-size:12px;color:var(--text-secondary)">Configure rent collection rules</div>
+      </div>
+    </div>
+    <form method="POST" action="{{ url_for('settings') }}">
+      <input type="hidden" name="action" value="rent_settings"/>
+      <div class="form-group">
+        <label class="form-label">Rent Due Day of Month</label>
+        <select name="rent_due_day" class="form-control" style="max-width:200px">
+          {% for d in due_days %}
+          <option value="{{ d }}" {% if d == due_day %}selected{% endif %}>{{ d }}{% if d == 1 %}st{% elif d == 2 %}nd{% elif d == 3 %}rd{% else %}th{% endif %} of every month</option>
+          {% endfor %}
+        </select>
+        <div style="font-size:11px;color:var(--text-secondary);margin-top:6px">
+          Alerts are generated after this date when rent is unpaid.
+        </div>
+      </div>
+      <button type="submit" class="btn btn-primary">Save Settings</button>
+    </form>
+  </div>
+
+  <!-- Database Backup -->
+  <div class="card">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:20px">
+      <div class="kpi-icon" style="background:#D1FAE5;font-size:20px">💾</div>
+      <div>
+        <div style="font-size:15px;font-weight:700">Database Backup</div>
+        <div style="font-size:12px;color:var(--text-secondary)">Download a full backup of your data</div>
+      </div>
+    </div>
+    <p style="font-size:13px;color:var(--text-secondary);margin-bottom:16px;line-height:1.6">
+      Creates a complete backup of the SQLite database including all buildings, shops, tenants, and transactions.
+      Store this file in a safe location.
+    </p>
+    <div style="background:var(--bg);border-radius:8px;padding:10px 14px;margin-bottom:16px;font-size:12px;color:var(--text-secondary)">
+      <span style="font-weight:600">DB Path:</span> {{ db_path }}
+    </div>
+    <form method="POST" action="{{ url_for('settings') }}">
+      <input type="hidden" name="action" value="backup"/>
+      <button type="submit" class="btn btn-green">⬇ Download Backup</button>
+    </form>
+  </div>
+
+  <!-- System Info -->
+  <div class="card">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:20px">
+      <div class="kpi-icon" style="background:#FEF3C7;font-size:20px">ℹ</div>
+      <div>
+        <div style="font-size:15px;font-weight:700">System Information</div>
+        <div style="font-size:12px;color:var(--text-secondary)">Application details</div>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:10px;font-size:13px">
+      <div class="flex-between" style="padding:8px 0;border-bottom:1px solid var(--border)">
+        <span style="color:var(--text-secondary);font-weight:600">Application</span>
+        <span class="badge badge-blue">PropManager v1.0</span>
+      </div>
+      <div class="flex-between" style="padding:8px 0;border-bottom:1px solid var(--border)">
+        <span style="color:var(--text-secondary);font-weight:600">Database Engine</span>
+        <span>SQLite 3 (WAL Mode)</span>
+      </div>
+      <div class="flex-between" style="padding:8px 0;border-bottom:1px solid var(--border)">
+        <span style="color:var(--text-secondary);font-weight:600">Current Rent Due Day</span>
+        <span class="badge badge-amber">{{ due_day }}{% if due_day == 1 %}st{% elif due_day == 2 %}nd{% elif due_day == 3 %}rd{% else %}th{% endif %}</span>
+      </div>
+      <div class="flex-between" style="padding:8px 0">
+        <span style="color:var(--text-secondary);font-weight:600">Currency</span>
+        <span>PKR (Pakistani Rupee)</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Role Permissions -->
+  <div class="card">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:20px">
+      <div class="kpi-icon" style="background:#FEE2E2;font-size:20px">🔒</div>
+      <div>
+        <div style="font-size:15px;font-weight:700">Role Permissions</div>
+        <div style="font-size:12px;color:var(--text-secondary)">Access control reference</div>
+      </div>
+    </div>
+    <table style="width:100%;border-collapse:collapse;font-size:12px">
+      <thead>
+        <tr>
+          <th style="padding:6px 10px;text-align:left;font-size:10px;font-weight:700;text-transform:uppercase;color:var(--text-secondary);border-bottom:2px solid var(--border)">Role</th>
+          <th style="padding:6px 10px;text-align:center;font-size:10px;font-weight:700;text-transform:uppercase;color:var(--text-secondary);border-bottom:2px solid var(--border)">View</th>
+          <th style="padding:6px 10px;text-align:center;font-size:10px;font-weight:700;text-transform:uppercase;color:var(--text-secondary);border-bottom:2px solid var(--border)">Add / Edit</th>
+          <th style="padding:6px 10px;text-align:center;font-size:10px;font-weight:700;text-transform:uppercase;color:var(--text-secondary);border-bottom:2px solid var(--border)">Delete</th>
+          <th style="padding:6px 10px;text-align:center;font-size:10px;font-weight:700;text-transform:uppercase;color:var(--text-secondary);border-bottom:2px solid var(--border)">Users</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr style="border-bottom:1px solid var(--border)">
+          <td style="padding:8px 10px;font-weight:600">Admin</td>
+          <td style="padding:8px 10px;text-align:center">✅</td>
+          <td style="padding:8px 10px;text-align:center">✅</td>
+          <td style="padding:8px 10px;text-align:center">✅</td>
+          <td style="padding:8px 10px;text-align:center">✅</td>
+        </tr>
+        <tr style="border-bottom:1px solid var(--border)">
+          <td style="padding:8px 10px;font-weight:600">DataCollector</td>
+          <td style="padding:8px 10px;text-align:center">✅</td>
+          <td style="padding:8px 10px;text-align:center">✅</td>
+          <td style="padding:8px 10px;text-align:center">❌</td>
+          <td style="padding:8px 10px;text-align:center">❌</td>
+        </tr>
+        <tr>
+          <td style="padding:8px 10px;font-weight:600">Viewer</td>
+          <td style="padding:8px 10px;text-align:center">✅</td>
+          <td style="padding:8px 10px;text-align:center">❌</td>
+          <td style="padding:8px 10px;text-align:center">❌</td>
+          <td style="padding:8px 10px;text-align:center">❌</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+</div>
+{% endblock %}

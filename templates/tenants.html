@@ -1,0 +1,198 @@
+
+{% extends 'base.html' %}
+{% block title %}Tenants — PropManager{% endblock %}
+{% block page_title %}Tenants{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div class="page-header-left">
+    <h2>Tenants</h2>
+    <p>Manage all active tenants</p>
+  </div>
+  {% if can_write %}
+  <button class="btn btn-primary" onclick="openModal('tenantModal')">+ Add Tenant</button>
+  {% endif %}
+</div>
+
+<!-- Search Bar -->
+<div class="filter-bar">
+  <form method="GET" action="{{ url_for('tenants') }}" style="display:flex;gap:12px;align-items:flex-end;width:100%">
+    <div style="flex:1">
+      <label class="form-label">Search</label>
+      <input type="text" name="search" class="form-control" value="{{ search }}" placeholder="Search by name, phone, or CNIC…"/>
+    </div>
+    <button type="submit" class="btn btn-primary btn-sm" style="margin-bottom:2px">Search</button>
+    {% if search %}<a href="{{ url_for('tenants') }}" class="btn btn-secondary btn-sm" style="margin-bottom:2px">Clear</a>{% endif %}
+  </form>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Phone</th>
+          <th>CNIC</th>
+          <th>Shop</th>
+          <th>Building</th>
+          <th>Joining Date</th>
+          <th>Pending Dues</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for t in tenants %}
+        <tr>
+          <td class="fw-600">{{ t.Name }}</td>
+          <td class="font-mono" style="font-size:12px">{{ t.Phone }}</td>
+          <td class="text-muted" style="font-size:12px">{{ t.CNIC or '—' }}</td>
+          <td>{% if t.ShopNumber %}<span class="badge badge-blue">{{ t.ShopNumber }}</span>{% else %}<span class="text-muted">—</span>{% endif %}</td>
+          <td class="text-muted">{{ t.building_name or '—' }}</td>
+          <td class="text-muted" style="font-size:12px">{{ t.JoiningDate }}</td>
+          <td class="{% if t.pending_dues > 0 %}text-red fw-600{% else %}text-muted{% endif %}">
+            {% if t.pending_dues > 0 %}PKR {{ "{:,.0f}".format(t.pending_dues) }}{% else %}—{% endif %}
+          </td>
+          <td>
+            <div class="flex gap-2">
+              <button class="btn btn-secondary btn-sm" onclick="viewHistory({{ t.Id }}, '{{ t.Name|e }}')">History</button>
+              {% if can_write %}
+              <button class="btn btn-secondary btn-sm" onclick="editTenant({{ t.Id }}, '{{ t.Name|e }}', '{{ t.Phone|e }}', '{{ t.Email or '' }}', '{{ t.CNIC or '' }}', '{{ t.JoiningDate }}')">Edit</button>
+              <form method="POST" action="{{ url_for('tenant_vacate', tid=t.Id) }}" onsubmit="return confirm('Vacate this tenant? Their shop will be marked vacant.')">
+                <button type="submit" class="btn btn-red btn-sm">Vacate</button>
+              </form>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" style="text-align:center;color:var(--text-secondary);padding:32px">No tenants found.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Add/Edit Tenant Modal -->
+<div class="modal-overlay" id="tenantModal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="tenantModalTitle">Add Tenant</span>
+      <button class="modal-close" onclick="closeModal('tenantModal')">✕</button>
+    </div>
+    <form method="POST" action="{{ url_for('tenant_save') }}">
+      <input type="hidden" name="id" id="tenant_id" value="0"/>
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label">Full Name *</label>
+          <input type="text" name="name" id="tenant_name" class="form-control" required placeholder="Muhammad Asif Khan"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Phone *</label>
+          <input type="text" name="phone" id="tenant_phone" class="form-control" required placeholder="0300-1234567"/>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label">Email</label>
+          <input type="email" name="email" id="tenant_email" class="form-control" placeholder="email@example.com"/>
+        </div>
+        <div class="form-group">
+          <label class="form-label">CNIC</label>
+          <input type="text" name="cnic" id="tenant_cnic" class="form-control" placeholder="35202-1234567-1"/>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label">Joining Date</label>
+          <input type="date" name="joining_date" id="tenant_joining" class="form-control"/>
+        </div>
+        <div class="form-group" id="shopSelectGroup">
+          <label class="form-label">Assign Shop</label>
+          <select name="shop_id" id="tenant_shop" class="form-control">
+            <option value="">— Select Shop —</option>
+            {% for s in vacant_shops %}
+            <option value="{{ s.Id }}">{{ s.building_name }} · {{ s.ShopNumber }} (PKR {{ "{:,.0f}".format(s.MonthlyRent) }})</option>
+            {% endfor %}
+          </select>
+        </div>
+      </div>
+      <div class="flex gap-2 mt-4" style="justify-content:flex-end">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('tenantModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Tenant</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- History Modal -->
+<div class="modal-overlay" id="historyModal">
+  <div class="modal" style="width:600px;max-width:95vw">
+    <div class="modal-header">
+      <span class="modal-title" id="historyModalTitle">Rent History</span>
+      <button class="modal-close" onclick="closeModal('historyModal')">✕</button>
+    </div>
+    <div id="historyContent" style="max-height:380px;overflow-y:auto">
+      <div style="text-align:center;padding:32px;color:var(--text-secondary)">Loading…</div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const MONTH_NAMES = ['','Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+function editTenant(id, name, phone, email, cnic, joining) {
+  document.getElementById('tenant_id').value = id;
+  document.getElementById('tenant_name').value = name;
+  document.getElementById('tenant_phone').value = phone;
+  document.getElementById('tenant_email').value = email;
+  document.getElementById('tenant_cnic').value = cnic;
+  document.getElementById('tenant_joining').value = joining;
+  document.getElementById('shopSelectGroup').style.display = 'none';
+  document.getElementById('tenantModalTitle').textContent = 'Edit Tenant';
+  openModal('tenantModal');
+}
+
+function viewHistory(tid, name) {
+  document.getElementById('historyModalTitle').textContent = name + ' — Rent History';
+  document.getElementById('historyContent').innerHTML = '<div style="text-align:center;padding:32px;color:var(--text-secondary)">Loading…</div>';
+  openModal('historyModal');
+  fetch('/tenants/history/' + tid)
+    .then(r => r.json())
+    .then(data => {
+      if (!data.length) {
+        document.getElementById('historyContent').innerHTML = '<div style="text-align:center;padding:32px;color:var(--text-secondary)">No transactions found.</div>';
+        return;
+      }
+      let html = '<table style="width:100%;border-collapse:collapse;font-size:13px">';
+      html += '<thead><tr style="background:var(--bg)">';
+      ['Month/Year','Building','Shop','Amount Due','Amount Paid','Status','Paid Date'].forEach(h => {
+        html += `<th style="padding:8px 12px;text-align:left;font-size:11px;color:var(--text-secondary);font-weight:700;text-transform:uppercase;border-bottom:2px solid var(--border)">${h}</th>`;
+      });
+      html += '</tr></thead><tbody>';
+      data.forEach(r => {
+        const statusClass = r.Status === 'Paid' ? 'badge-green' : r.Status === 'Partial' ? 'badge-amber' : 'badge-red';
+        html += `<tr style="border-bottom:1px solid var(--border)">
+          <td style="padding:10px 12px">${MONTH_NAMES[r.Month]} ${r.Year}</td>
+          <td style="padding:10px 12px">${r.building_name}</td>
+          <td style="padding:10px 12px">${r.ShopNumber}</td>
+          <td style="padding:10px 12px">PKR ${Number(r.AmountDue).toLocaleString()}</td>
+          <td style="padding:10px 12px">PKR ${Number(r.AmountPaid).toLocaleString()}</td>
+          <td style="padding:10px 12px"><span class="badge ${statusClass}">${r.Status}</span></td>
+          <td style="padding:10px 12px;color:var(--text-secondary)">${r.PaidDate || '—'}</td>
+        </tr>`;
+      });
+      html += '</tbody></table>';
+      document.getElementById('historyContent').innerHTML = html;
+    });
+}
+
+['tenantModal','historyModal'].forEach(id => {
+  document.getElementById(id).addEventListener('click', function(e) {
+    if (e.target === this) closeModal(id);
+  });
+});
+</script>
+{% endblock %}

@@ -1,0 +1,107 @@
+
+{% extends 'base.html' %}
+{% block title %}Buildings — PropManager{% endblock %}
+{% block page_title %}Buildings{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div class="page-header-left">
+    <h2>Buildings</h2>
+    <p>Manage your properties and view occupancy</p>
+  </div>
+  {% if can_write %}
+  <button class="btn btn-primary" onclick="openModal('buildingModal')">+ Add Building</button>
+  {% endif %}
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Address</th>
+          <th>Total Shops</th>
+          <th>Occupied</th>
+          <th>Vacant</th>
+          <th>Monthly Rent</th>
+          <th>Pending Dues</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for b in buildings %}
+        <tr>
+          <td class="fw-600">{{ b.Name }}</td>
+          <td class="text-muted">{{ b.Address or '—' }}</td>
+          <td>{{ b.TotalShops }}</td>
+          <td><span class="badge badge-green">{{ b.occupied_shops }}</span></td>
+          <td>{% if b.vacant_shops > 0 %}<span class="badge badge-amber">{{ b.vacant_shops }}</span>{% else %}<span class="badge badge-gray">0</span>{% endif %}</td>
+          <td class="fw-600">PKR {{ "{:,.0f}".format(b.total_rent) }}</td>
+          <td class="{% if b.pending_dues > 0 %}text-red fw-600{% else %}text-muted{% endif %}">PKR {{ "{:,.0f}".format(b.pending_dues) }}</td>
+          <td>
+            <div class="flex gap-2">
+              {% if can_write %}
+              <button class="btn btn-secondary btn-sm" onclick="editBuilding({{ b.Id }}, '{{ b.Name|e }}', '{{ b.Address|e }}', {{ b.TotalShops }})">Edit</button>
+              {% endif %}
+              {% if can_delete %}
+              <form method="POST" action="{{ url_for('building_delete', bid=b.Id) }}" onsubmit="return confirm('Delete this building and all its data?')">
+                <button type="submit" class="btn btn-red btn-sm">Delete</button>
+              </form>
+              {% endif %}
+            </div>
+          </td>
+        </tr>
+        {% else %}
+        <tr><td colspan="8" style="text-align:center;color:var(--text-secondary);padding:32px">No buildings found. Add one to get started.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Add/Edit Modal -->
+<div class="modal-overlay" id="buildingModal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="buildingModalTitle">Add Building</span>
+      <button class="modal-close" onclick="closeModal('buildingModal')">✕</button>
+    </div>
+    <form method="POST" action="{{ url_for('building_save') }}">
+      <input type="hidden" name="id" id="building_id" value="0"/>
+      <div class="form-group">
+        <label class="form-label">Building Name *</label>
+        <input type="text" name="name" id="building_name" class="form-control" required placeholder="e.g. Al-Rehman Plaza"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Address</label>
+        <input type="text" name="address" id="building_address" class="form-control" placeholder="Full address"/>
+      </div>
+      <div class="form-group">
+        <label class="form-label">Total Shops (planned)</label>
+        <input type="number" name="total_shops" id="building_total_shops" class="form-control" value="0" min="0"/>
+      </div>
+      <div class="flex gap-2 mt-4" style="justify-content:flex-end">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('buildingModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save Building</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+function editBuilding(id, name, address, totalShops) {
+  document.getElementById('building_id').value = id;
+  document.getElementById('building_name').value = name;
+  document.getElementById('building_address').value = address;
+  document.getElementById('building_total_shops').value = totalShops;
+  document.getElementById('buildingModalTitle').textContent = 'Edit Building';
+  openModal('buildingModal');
+}
+document.getElementById('buildingModal').addEventListener('click', function(e) {
+  if (e.target === this) closeModal('buildingModal');
+});
+</script>
+{% endblock %}

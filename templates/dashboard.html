@@ -1,0 +1,157 @@
+{% extends 'base.html' %}
+{% block title %}Dashboard — PropManager{% endblock %}
+{% block page_title %}Dashboard{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div class="page-header-left">
+    <h2>Good day, {{ current_user }} 👋</h2>
+    <p>{{ today }}</p>
+  </div>
+  <a href="{{ url_for('dashboard') }}" class="btn btn-secondary">↻ Refresh</a>
+</div>
+
+<!-- KPI Cards -->
+<div class="grid-4 mb-4">
+  <div class="kpi-card">
+    <div class="flex-between">
+      <div>
+        <div class="kpi-label">Buildings</div>
+        <div class="kpi-value">{{ stats.total_buildings }}</div>
+      </div>
+      <div class="kpi-icon" style="background:#EEF2FF">🏢</div>
+    </div>
+    <div class="kpi-sub">Total properties</div>
+  </div>
+  <div class="kpi-card">
+    <div class="flex-between">
+      <div>
+        <div class="kpi-label">Occupied</div>
+        <div class="kpi-value text-green">{{ stats.occupied_shops }}<span style="font-size:16px;color:var(--text-secondary);font-weight:400"> / {{ stats.total_shops }}</span></div>
+      </div>
+      <div class="kpi-icon" style="background:#D1FAE5">🏪</div>
+    </div>
+    <div class="kpi-sub">{{ stats.vacant_shops }} vacant shops</div>
+  </div>
+  <div class="kpi-card">
+    <div class="flex-between">
+      <div>
+        <div class="kpi-label">Monthly Rent</div>
+        <div class="kpi-value" style="font-size:18px">PKR {{ "{:,.0f}".format(stats.total_monthly_rent) }}</div>
+      </div>
+      <div class="kpi-icon" style="background:#FEF3C7">💰</div>
+    </div>
+    <div class="kpi-sub">Expected this month</div>
+  </div>
+  <div class="kpi-card">
+    <div class="flex-between">
+      <div>
+        <div class="kpi-label">Pending Dues</div>
+        <div class="kpi-value text-red" style="font-size:18px">PKR {{ "{:,.0f}".format(stats.total_pending) }}</div>
+      </div>
+      <div class="kpi-icon" style="background:#FEE2E2">⚠</div>
+    </div>
+    <div class="kpi-sub">Outstanding balance</div>
+  </div>
+</div>
+
+<!-- Row 2: Collection this month + Trend -->
+<div style="display:grid;grid-template-columns:1fr 2fr;gap:16px;margin-bottom:16px">
+  <div class="card">
+    <div style="font-size:13px;font-weight:700;color:var(--text-secondary);margin-bottom:16px">THIS MONTH COLLECTION</div>
+    <div style="font-size:28px;font-weight:800;color:var(--green)">PKR {{ "{:,.0f}".format(stats.this_month_collected) }}</div>
+    <div style="color:var(--text-secondary);font-size:12px;margin:4px 0 16px">of PKR {{ "{:,.0f}".format(stats.this_month_due) }} due</div>
+    <!-- Progress bar -->
+    <div style="background:#E2E8F0;border-radius:8px;height:10px;overflow:hidden">
+      <div style="background:var(--green);height:100%;border-radius:8px;width:{{ [stats.collection_rate,100]|min }}%;transition:width 0.6s"></div>
+    </div>
+    <div style="font-size:12px;color:var(--text-secondary);margin-top:6px">{{ stats.collection_rate }}% collected</div>
+  </div>
+  <div class="card">
+    <div style="font-size:13px;font-weight:700;color:var(--text-secondary);margin-bottom:16px">6-MONTH TREND</div>
+    <div style="display:flex;align-items:flex-end;gap:8px;height:90px">
+      {% for t in trend %}
+      {% set max_val = trend|map(attribute='due')|max or 1 %}
+      {% set h_due = ((t.due / max_val) * 80)|int %}
+      {% set h_col = ((t.collected / max_val) * 80)|int %}
+      <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:3px">
+        <div style="display:flex;gap:2px;align-items:flex-end;height:80px">
+          <div style="width:12px;background:#E2E8F0;border-radius:4px 4px 0 0;height:{{ h_due }}px" title="Due: PKR {{ '{:,.0f}'.format(t.due) }}"></div>
+          <div style="width:12px;background:var(--green);border-radius:4px 4px 0 0;height:{{ h_col }}px" title="Collected: PKR {{ '{:,.0f}'.format(t.collected) }}"></div>
+        </div>
+        <div style="font-size:10px;color:var(--text-secondary)">{{ t.label }}</div>
+      </div>
+      {% endfor %}
+    </div>
+    <div style="display:flex;gap:16px;margin-top:8px">
+      <div style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text-secondary)"><div style="width:10px;height:10px;background:#E2E8F0;border-radius:2px"></div> Due</div>
+      <div style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text-secondary)"><div style="width:10px;height:10px;background:var(--green);border-radius:2px"></div> Collected</div>
+    </div>
+  </div>
+</div>
+
+<!-- Row 3: Building breakdown + Top Defaulters + Alerts -->
+<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:16px">
+  <!-- Building breakdown -->
+  <div class="card">
+    <div style="font-size:13px;font-weight:700;color:var(--text-secondary);margin-bottom:14px">COLLECTION BY BUILDING</div>
+    {% set max_bc = building_chart|map(attribute='amount')|max or 1 %}
+    {% for b in building_chart %}
+    <div style="margin-bottom:12px">
+      <div class="flex-between" style="margin-bottom:4px">
+        <span style="font-size:12px;font-weight:600">{{ b.name }}</span>
+        <span style="font-size:12px;color:var(--text-secondary)">PKR {{ "{:,.0f}".format(b.amount) }}</span>
+      </div>
+      <div style="background:#E2E8F0;border-radius:8px;height:6px;overflow:hidden">
+        <div style="background:var(--primary);height:100%;border-radius:8px;width:{{ ((b.amount/max_bc)*100)|int }}%"></div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <!-- Top Defaulters -->
+  <div class="card">
+    <div style="font-size:13px;font-weight:700;color:var(--text-secondary);margin-bottom:14px">TOP DEFAULTERS</div>
+    {% if defaulters %}
+    <div style="display:flex;flex-direction:column;gap:10px">
+      {% for d in defaulters %}
+      <div style="display:flex;justify-content:space-between;align-items:center;padding:8px;background:#FFF9F9;border-radius:8px;border-left:3px solid var(--red)">
+        <div>
+          <div style="font-size:13px;font-weight:600">{{ d.tenant_name }}</div>
+          <div style="font-size:11px;color:var(--text-secondary)">{{ d.building }} · Shop {{ d.shop_number }}</div>
+        </div>
+        <div style="font-size:13px;font-weight:700;color:var(--red)">PKR {{ "{:,.0f}".format(d.pending_dues) }}</div>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div style="text-align:center;color:var(--text-secondary);padding:24px;font-size:13px">✅ No defaulters</div>
+    {% endif %}
+  </div>
+
+  <!-- Alerts -->
+  <div class="card">
+    <div style="font-size:13px;font-weight:700;color:var(--text-secondary);margin-bottom:14px">ALERTS ({{ alerts|length }})</div>
+    {% if alerts %}
+    <div style="display:flex;flex-direction:column;gap:8px;max-height:260px;overflow-y:auto">
+      {% for a in alerts %}
+      <div class="alert-item" id="alert-{{ a.Id }}" style="padding:10px 12px;background:#FFFBEB;border-radius:8px;border-left:3px solid var(--amber);display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+        <div style="font-size:12px;color:#92400E;line-height:1.4">{{ a.Message }}</div>
+        <button onclick="resolveAlert({{ a.Id }})" style="flex-shrink:0;background:none;border:none;color:var(--amber);cursor:pointer;font-size:14px" title="Resolve">✓</button>
+      </div>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div style="text-align:center;color:var(--text-secondary);padding:24px;font-size:13px">✅ No active alerts</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+function resolveAlert(id) {
+  fetch('/alert/resolve/' + id, {method:'POST'})
+    .then(r => r.json())
+    .then(d => { if(d.ok) document.getElementById('alert-'+id).remove(); });
+}
+</script>
+{% endblock %}

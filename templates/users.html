@@ -1,0 +1,173 @@
+
+{% extends 'base.html' %}
+{% block title %}Users — PropManager{% endblock %}
+{% block page_title %}User Management{% endblock %}
+{% block content %}
+<div class="page-header">
+  <div class="page-header-left">
+    <h2>User Management</h2>
+    <p>Manage system users and their roles</p>
+  </div>
+  <button class="btn btn-primary" onclick="openModal('userModal'); resetForm()">+ Add User</button>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Username</th>
+          <th>Role</th>
+          <th>Status</th>
+          <th>Created</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for u in users %}
+        <tr>
+          <td>
+            <div style="display:flex;align-items:center;gap:10px">
+              <div style="width:32px;height:32px;border-radius:50%;background:var(--primary);display:flex;align-items:center;justify-content:center;color:#fff;font-size:13px;font-weight:700;flex-shrink:0">
+                {{ u.Username[0]|upper }}
+              </div>
+              <span class="fw-600">{{ u.Username }}</span>
+            </div>
+          </td>
+          <td>
+            {% if u.Role == 'Admin' %}
+            <span class="badge badge-blue">Admin</span>
+            {% elif u.Role == 'DataCollector' %}
+            <span class="badge badge-green">Data Collector</span>
+            {% else %}
+            <span class="badge badge-gray">Viewer</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if u.IsActive %}
+            <span class="badge badge-green">Active</span>
+            {% else %}
+            <span class="badge badge-red">Inactive</span>
+            {% endif %}
+          </td>
+          <td class="text-muted" style="font-size:12px">{{ u.CreatedAt[:10] }}</td>
+          <td>
+            <button class="btn btn-secondary btn-sm"
+              onclick="editUser({{ u.Id }}, '{{ u.Username|e }}', '{{ u.Role }}', {{ u.IsActive }})">
+              Edit
+            </button>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="5" style="text-align:center;color:var(--text-secondary);padding:32px">No users found.</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Add / Edit User Modal -->
+<div class="modal-overlay" id="userModal">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title" id="userModalTitle">Add User</span>
+      <button class="modal-close" onclick="closeModal('userModal')">✕</button>
+    </div>
+    <form method="POST" action="{{ url_for('user_save') }}">
+      <input type="hidden" name="id" id="user_id" value="0"/>
+
+      <div class="form-group">
+        <label class="form-label">Username *</label>
+        <input type="text" name="username" id="user_username" class="form-control" required
+               placeholder="e.g. john_collector" autocomplete="off"/>
+      </div>
+
+      <div class="form-group">
+        <label class="form-label">Password <span id="pw_hint" style="font-weight:400;text-transform:none;letter-spacing:0">(leave blank to keep existing)</span></label>
+        <input type="password" name="password" id="user_password" class="form-control"
+               placeholder="Enter password" autocomplete="new-password"/>
+      </div>
+
+      <div class="grid-2">
+        <div class="form-group">
+          <label class="form-label">Role *</label>
+          <select name="role" id="user_role" class="form-control">
+            {% for r in roles %}
+            <option value="{{ r }}">{{ r }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Status</label>
+          <div style="display:flex;align-items:center;gap:8px;padding-top:8px">
+            <input type="checkbox" name="is_active" id="user_is_active" value="1" checked
+                   style="width:16px;height:16px;accent-color:var(--primary);cursor:pointer"/>
+            <label for="user_is_active" style="font-size:13px;cursor:pointer">Active</label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Role description -->
+      <div id="role_desc" style="background:var(--bg);border-radius:8px;padding:10px 14px;margin-bottom:14px;font-size:12px;color:var(--text-secondary);line-height:1.6">
+        <strong style="color:var(--text-primary)">Admin:</strong> Full access — manage all data, delete records, and manage users.
+      </div>
+
+      <div class="flex gap-2 mt-4" style="justify-content:flex-end">
+        <button type="button" class="btn btn-secondary" onclick="closeModal('userModal')">Cancel</button>
+        <button type="submit" class="btn btn-primary">Save User</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>
+const ROLE_DESCRIPTIONS = {
+  Admin:         '<strong style="color:var(--text-primary)">Admin:</strong> Full access — manage all data, delete records, and manage users.',
+  DataCollector: '<strong style="color:var(--text-primary)">Data Collector:</strong> Can view and add/edit records, but cannot delete or manage users.',
+  Viewer:        '<strong style="color:var(--text-primary)">Viewer:</strong> Read-only access across all sections. Cannot make any changes.',
+};
+
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+function resetForm() {
+  document.getElementById('user_id').value = '0';
+  document.getElementById('user_username').value = '';
+  document.getElementById('user_password').value = '';
+  document.getElementById('user_role').value = 'DataCollector';
+  document.getElementById('user_is_active').checked = true;
+  document.getElementById('userModalTitle').textContent = 'Add User';
+  document.getElementById('pw_hint').style.display = 'none';
+  updateRoleDesc();
+}
+
+function editUser(id, username, role, isActive) {
+  document.getElementById('user_id').value = id;
+  document.getElementById('user_username').value = username;
+  document.getElementById('user_password').value = '';
+  document.getElementById('user_role').value = role;
+  document.getElementById('user_is_active').checked = !!isActive;
+  document.getElementById('userModalTitle').textContent = 'Edit User';
+  document.getElementById('pw_hint').style.display = '';
+  updateRoleDesc();
+  openModal('userModal');
+}
+
+function updateRoleDesc() {
+  const role = document.getElementById('user_role').value;
+  document.getElementById('role_desc').innerHTML = ROLE_DESCRIPTIONS[role] || '';
+}
+
+document.getElementById('user_role').addEventListener('change', updateRoleDesc);
+
+document.getElementById('userModal').addEventListener('click', function(e) {
+  if (e.target === this) closeModal('userModal');
+});
+
+// On page load, set role desc
+updateRoleDesc();
+</script>
+{% endblock %}
